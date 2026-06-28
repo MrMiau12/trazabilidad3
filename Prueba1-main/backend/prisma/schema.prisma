@@ -1,0 +1,125 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ───────────────────────────────────────────────────────
+
+enum Role {
+  SUPER_ADMIN
+  TECHNICIAN
+  PRODUCER
+  STUDENT
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum AnimalPurpose {
+  MEAT
+  DAIRY
+  DUAL
+}
+
+enum AnimalStatus {
+  ACTIVE
+  INACTIVE
+  SOLD
+  DECEASED
+}
+
+enum EventType {
+  WEIGHT
+  VACCINE
+  TREATMENT
+  MOVEMENT
+  REPRODUCTION
+  DEATH
+  SALE
+}
+
+// ─── Models ──────────────────────────────────────────────────────
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  role      Role     @default(PRODUCER)
+  name      String
+  farms     Farm[]
+  events        Event[]  @relation("RegisteredBy")
+  assignedFarms Farm[]   @relation("FarmTechnicians")
+  createdAt     DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Farm {
+  id               Int      @id @default(autoincrement())
+  name             String
+  location         String
+  ownerId          Int
+  owner            User     @relation(fields: [ownerId], references: [id])
+  animals          Animal[]
+  destinationEvents Event[] @relation("DestinationFarm")
+  technicians      User[]   @relation("FarmTechnicians")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Animal {
+  id          Int           @id @default(autoincrement())
+  uniqueId    String        @unique // Official ear tag or chip
+  race        String
+  birthDate   DateTime
+  gender      Gender
+  birthWeight Float
+  purpose     AnimalPurpose
+  status      AnimalStatus  @default(ACTIVE)
+
+  farmId      Int
+  farm        Farm          @relation(fields: [farmId], references: [id])
+
+  motherId    Int?
+  mother      Animal?       @relation("MotherChildren", fields: [motherId], references: [id])
+  children    Animal[]      @relation("MotherChildren")
+
+  fatherId    Int?
+  father      Animal?       @relation("FatherChildren", fields: [fatherId], references: [id])
+  siredChildren Animal[]    @relation("FatherChildren")
+
+  events      Event[]
+
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model Event {
+  id                Int       @id @default(autoincrement())
+  date              DateTime
+  type              EventType
+  description       String?
+  weight            Float?    // For WEIGHT events
+  vaccineName       String?   // For VACCINE events
+  dosage            String?   // For VACCINE/TREATMENT events
+  treatment         String?   // For TREATMENT events
+  destinationFarmId Int?      // For MOVEMENT events
+  destinationFarm   Farm?     @relation("DestinationFarm", fields: [destinationFarmId], references: [id])
+
+  animalId          Int
+  animal            Animal    @relation(fields: [animalId], references: [id])
+
+  registeredById    Int?      // Audit: who registered this event
+  registeredBy      User?     @relation("RegisteredBy", fields: [registeredById], references: [id])
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
